@@ -17,7 +17,7 @@ Turn any picture into a print-ready PDF, PNG or JPG for glossy photo paper: pass
 - **Mixed sizes:** put different sizes on the same page, each in its own rows
 - **Leftover paper:** print the next order on the unused part of a sheet
 - **Paper use list:** shows the photos on each page, how much paper is used and how much is left
-- **Print history:** a 14-day chart and a list of past downloads, kept in this browser
+- **Print history:** a 14-day chart and a list of past downloads, kept in this browser. Tap **Use this paper** on a past order to print on what is left of that sheet
 - **Editing:** crop, zoom and rotate each picture
 - **Border:** choose the colour and the thickness in mm
 - **Print quality:** up to 300 dpi, with a warning when a picture is too small

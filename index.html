@@ -30,6 +30,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 #empty{flex:1;min-height:300px;display:grid;place-items:center}
 #empty button{width:min(230px,70%);aspect-ratio:210/297;border:0;border-radius:2px;background:#fff;color:#1f1110;box-shadow:0 10px 24px #0006;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-weight:700;font-size:19px}
 #empty small{font-weight:400;font-size:14px;color:#6d5350}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}@media(max-width:480px){.top h1{font-size:26px}}.top button{flex:none;background:#fff;color:#1f1110;border-color:#fff;font-weight:700}
 #use{background:var(--bg);color:var(--ink);border-radius:10px;padding:12px 14px;width:100%;max-width:560px;margin-inline:auto}
 #use h2{font-size:16px}#usel{list-style:none;margin:6px 0 0;padding:0;max-height:138px;overflow-y:auto}
 #usel li{margin:0}#usel button{width:100%;border:0;background:none;padding:5px 2px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;text-align:left;font-size:14px;line-height:1.3}
@@ -41,8 +42,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 </style>
 <main>
 <section class="stage" aria-label="Page preview">
-<h1>Photo print maker</h1>
-<div id="empty"><button id="pick0"><svg width="84" height="66" viewBox="0 0 84 66" aria-hidden="true"><rect x="16" y="2" width="66" height="48" rx="4" fill="#f3b3a8"/><rect x="2" y="14" width="66" height="50" rx="4" fill="#d93a2b"/><circle cx="20" cy="30" r="6" fill="#fff"/><path d="M8 58l18-16 10 9 14-17 13 24z" fill="#fff"/></svg>Add pictures<small>Tap here or drop them</small></button></div>
+<div class="top"><h1>Photo print maker</h1><button id="toh">History</button></div>
+<div id="empty"><button id="pick0"><svg width="84" height="66" viewBox="0 0 84 66" aria-hidden="true"><rect x="16" y="2" width="66" height="48" rx="4" fill="#f3b3a8"/><rect x="2" y="14" width="66" height="50" rx="4" fill="#d93a2b"/><circle cx="20" cy="30" r="6" fill="#fff"/><path d="M8 58l18-16 10 9 14-17 13 24z" fill="#fff"/></svg>Add pictures<small id="emsg">Tap here or drop them</small></button></div>
 <div class="sheets" id="sheets" tabindex="0" aria-label="Pages" hidden></div>
 <div class="nav" id="nav" hidden><button id="prev" aria-label="Previous page">Back</button><span id="pageno" aria-live="polite"></span><button id="next" aria-label="Next page">Next</button></div>
 <div id="use" hidden><h2 id="uset">Paper used in this order</h2><ol id="usel" aria-labelledby="uset"></ol></div>
@@ -59,7 +60,7 @@ input[type=color]{width:100%;height:44px;padding:4px;border:1px solid var(--line
 .bars button{all:unset;display:flex;align-items:flex-end;justify-content:center;height:100%;cursor:default}.bars button:focus-visible{outline:3px solid var(--sel)}.bars i{display:block;width:min(22px,calc(100% - 2px));background:var(--sel);border-radius:4px 4px 0 0}.bars button:hover i{opacity:.75}
 .axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
 #tip{position:absolute;top:4px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:13px;padding:5px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
-#hl{list-style:none;padding:0;margin:0}#hl li{margin:0;padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:start;font-size:14px}#hl b{font-size:15px}#hl button{min-height:44px;padding:4px 10px;font-size:14px;grid-row:1/4;grid-column:2}#hl span{color:var(--mute);grid-column:1}
+#hl{list-style:none;padding:0;margin:0}#hl li{margin:0;padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:start;font-size:14px}#hl b{font-size:15px}#hl li>*{grid-column:1/-1}#hl button{font-size:15px}#hl span{color:var(--mute)}#hl .row{margin-top:6px}
 .ai{display:grid;gap:12px;border-block:1px solid var(--line);padding-block:14px}h3{margin:0;font-size:17px;line-height:1.2}.ai a,#noai a{color:inherit}
 .sw{margin-top:6px}.sw button{width:44px;padding:0;border-color:var(--mute)}.sw button.t{width:auto;padding:0 12px}.sw [aria-pressed=true]{outline:3px solid var(--sel);outline-offset:2px}.sw input{width:56px}
 .by{font-size:15px;color:var(--mute)}
@@ -155,8 +156,10 @@ const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(S
 const num=(i)=>{const e=$(i),v=parseFloat(e.value);return Number.isFinite(v)?Math.min(+e.max,Math.max(+e.min,v)):+e.min};
 
 const last={s:$('size').value,cw:num('cw'),ch:num('ch')};
+const SK='photo-print-sheet';let sheet=null,lastLog=null,printed=false;try{sheet=localStorage.getItem(SK)||null}catch{}
+const setSheet=v=>{sheet=v;try{v?localStorage.setItem(SK,v):localStorage.removeItem(SK)}catch{}};
 let photos=[],sel=null,cur=0,id=0,busy=false,L;
-const say=(t,label,fn)=>{const m=$('msg');m.textContent='';if(!t)return;const s=document.createElement('span');s.textContent=t;m.append(s);if(fn){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();say('')};m.append(b)}};
+const say=(t,label,fn)=>{const m=$('msg');m.textContent='';if(!t)return;const s=document.createElement('span');s.textContent=t;m.append(s);if(fn){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{say('');fn()};m.append(b)}};
 
 // the space one picture takes on the paper, and how many fit in a row
 function spec(p,W,H,m,g,turn){
@@ -173,7 +176,7 @@ function layout(){
   let [,W,H]=PAPER[$('paper').value];if($('dir').value==='l')[W,H]=[H,W];
   const m=num('margin'),g=num('gap'),turn=$('turn').checked,used=Math.min(num('used'),H),spc=new Map,groups=new Map;
   for(const p of photos){spc.set(p,spec(p,W,H,m,g,turn));const k=p.s==='cu'?`cu${p.cw}x${p.ch}`:p.s;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p)}
-  const pages=[];let pg=[],y=used>0?Math.max(m,used+g):m,noRoom=false,first=true,bottom=0;
+  const pages=[];let pg=[],y=used>0?Math.max(m,used+g):m,noRoom=false,first=true,bottom=used;
   for(const list of groups.values()){
     const S=spc.get(list[0]),x0=(W-S.cols*S.cw-(S.cols-1)*g)/2;let col=first?Math.min(Math.floor(num('skip')),S.cols-1):0,open=false;
     for(const p of list)for(let i=0;i<p.n;i++){
@@ -239,6 +242,7 @@ function showUse(){
 function nav(){[...$('usel').querySelectorAll('button')].forEach((b,i)=>b.setAttribute('aria-current',i===cur));const n=L.pages.length;$('pageno').textContent=`Page ${cur+1} of ${n}`;$('prev').hidden=$('next').hidden=n<2;$('prev').disabled=!cur;$('next').disabled=cur>=n-1}
 function render(){
   label();  L=layout();const any=photos.length>0,n=L.pages.length,sh=$('sheets');
+  {const u=L.used,b=$('pick0'),q=u/L.H*100;b.style.aspectRatio=L.W+'/'+L.H;b.style.background=u?`linear-gradient(#cfc7c4,#cfc7c4) 0 0/100% ${q}% no-repeat #fff`:'#fff';$('emsg').textContent=u?`${Math.round(u)} mm already used, new photos start below`:'Tap here or drop them'}
   $('empty').hidden=any;sh.hidden=$('nav').hidden=!any;$('none').hidden=any;$('save').disabled=!any||busy;
   while(sh.children.length>n)sh.lastChild.remove();
   while(sh.children.length<n){const b=document.createElement('div'),c=document.createElement('canvas');c.setAttribute('role','img');c.setAttribute('aria-label','Page '+(sh.children.length+1));b.append(c);sh.append(b)}
@@ -263,6 +267,7 @@ $('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
 const BG=[['','Original'],['#ffffff','White'],['#8ecdf0','Sky blue'],['#d9dde0','Light grey'],['#c8202f','Red']];
 const load=u=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=u});
 async function add(files){
+  printed=false;
   const bad=[];files=[...files];
   for(const f of files){
     say(files.length>1?`Opening ${files.indexOf(f)+1} of ${files.length}`:'Opening picture');
@@ -288,14 +293,21 @@ $('addrow').onclick=()=>{const c=L.spc.get(sel).cols;sel.n=Math.min(200,(Math.fl
 $('fill').onclick=()=>{const b=L.pages.length;while(sel.n<200){sel.n++;if(layout().pages.length>b){sel.n--;break}}render()};
 $('dup').onclick=()=>{const p={...sel,id:++id,s:sel.s==='st'?'p45':'st',n:5};photos.splice(photos.indexOf(sel)+1,0,p);sel=p;render();say('Same picture added again. Choose its size.')};
 $('all').onclick=()=>{for(const p of photos)Object.assign(p,{s:sel.s,cw:sel.cw,ch:sel.ch});render()};
-$('usedr').oninput=e=>{$('used').value=e.target.value;keep();render()};
-$('fresh').onclick=()=>{$('used').value=$('skip').value=0;keep();render()};
-$('nextorder').onclick=()=>{const o=[photos,sel,$('used').value,$('skip').value];$('used').value=Math.ceil(L.bottom);$('skip').value=0;photos=[];sel=null;keep();render();say('Paper saved. Add the next pictures.','Undo',()=>{[photos,sel,$('used').value,$('skip').value]=o;keep();render()})};
+$('usedr').oninput=e=>{setSheet(null);$('used').value=e.target.value;keep();render()};
+$('fresh').onclick=()=>{setSheet(null);$('used').value=$('skip').value=0;keep();render()};
+// start a new order below what is already on a sheet
+function leftover(end,id,clear,msg){
+  const o=[photos,sel,sheet,...['used','skip','paper','dir'].map(i=>$(i).value)];
+  return{go(){$('used').max=420;$('used').value=end;$('skip').value=0;setSheet(id);if(clear){photos=[];sel=null}keep();render();scrollTo({top:0});
+    say(msg,'Undo',()=>{let id;[photos,sel,id,$('used').value,$('skip').value,$('paper').value,$('dir').value]=o;setSheet(id);keep();render()})}};
+}
+const nextOrder=()=>{const end=Math.ceil(L.bottom);leftover(end,lastLog&&lastLog.end===end?lastLog.sheet:null,true,'Leftover paper is ready. Add the next pictures.').go()};
+$('nextorder').onclick=nextOrder;
 $('zoom').oninput=e=>{sel.z=+e.target.value;warn();queue()};
 $('rot').onclick=()=>{sel.rot=(sel.rot+1)%4;sel.x=sel.y=0;render()};
 $('reset').onclick=()=>{Object.assign(sel,{rot:0,z:1,x:0,y:0});render()};
 $('del').onclick=()=>{const p=sel,i=photos.indexOf(p);photos.splice(i,1);sel=photos[Math.min(i,photos.length-1)]||null;render();say('Picture removed.','Undo',()=>{photos.splice(i,0,p);sel=p;render()})};
-for(const i of SET)$(i).addEventListener('input',()=>{if(i==='size'||i==='cw'||i==='ch'){last.s=$('size').value;last.cw=num('cw');last.ch=num('ch');if(sel)Object.assign(sel,last)}keep();render()});
+for(const i of SET)$(i).addEventListener('input',()=>{if(i==='used'||i==='paper')setSheet(null);if(i==='size'||i==='cw'||i==='ch'){last.s=$('size').value;last.cw=num('cw');last.ch=num('ch');if(sel)Object.assign(sel,last)}keep();render()});
 
 // AI: background change and photo improvement
 const workers={};
@@ -464,25 +476,31 @@ const HK='photo-print-history';let all=false;
 let hist=[];const readH=()=>{try{const h=JSON.parse(localStorage.getItem(HK)||'[]');hist=Array.isArray(h)?h.filter(e=>e&&e.t&&Array.isArray(e.pages)):[]}catch{}};
 const saveH=()=>{try{localStorage.setItem(HK,JSON.stringify(hist));return true}catch{return false}};
 function logPrint(name){readH();const by=new Map,pages=usage();for(const u of pages)for(const[k,c]of u.sizes)by.set(k,(by.get(k)||0)+c);
-  hist.unshift({t:Date.now(),type:name.split('.').pop().toUpperCase(),paper:$('paper').selectedOptions[0].text,photos:pages.reduce((a,u)=>a+u.n,0),sizes:[...by],pages:pages.map(u=>u.pct)});hist.length=Math.min(hist.length,500);saveH();showHist()}
+  hist.unshift({t:Date.now(),type:name.split('.').pop().toUpperCase(),paper:$('paper').selectedOptions[0].text,photos:pages.reduce((a,u)=>a+u.n,0),sizes:[...by],pages:pages.map(u=>u.pct),re:L.used>0,end:Math.ceil(L.bottom),free:pages.at(-1).left,pk:$('paper').value,dir:$('dir').value,sheet:L.used>0&&pages.length===1&&sheet||String(Date.now())});lastLog=hist[0];printed=true;hist.length=Math.min(hist.length,500);saveH();showHist()}
+const sheets=e=>e.pages.length-(e.re?1:0);
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()*400+d.getMonth()*32+d.getDate()};
 function showHist(){
   $('hnone').hidden=hist.length>0;$('hbox').style.display=hist.length?'grid':'none';$('hbox').hidden=!hist.length;if(!hist.length)return;
-  const pc=hist.flatMap(e=>e.pages);$('s1').textContent=hist.reduce((a,e)=>a+e.photos,0);$('s2').textContent=pc.length;$('s3').textContent=Math.round(pc.reduce((a,b)=>a+b,0)/pc.length)+'%';
-  const days=[],now=new Date;for(let i=13;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i),e=hist.filter(h=>dayKey(h.t)===dayKey(d));days.push({d,n:e.reduce((a,h)=>a+h.photos,0),s:e.reduce((a,h)=>a+h.pages.length,0)})}
+  const pc=hist.flatMap(e=>e.pages);$('s1').textContent=hist.reduce((a,e)=>a+e.photos,0);const sn=Math.max(1,hist.reduce((a,e)=>a+sheets(e),0));$('s2').textContent=sn;$('s3').textContent=Math.min(100,Math.round(pc.reduce((a,b)=>a+b,0)/sn))+'%';
+  const days=[],now=new Date;for(let i=13;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i),e=hist.filter(h=>dayKey(h.t)===dayKey(d));days.push({d,n:e.reduce((a,h)=>a+h.photos,0),s:e.reduce((a,h)=>a+sheets(h),0)})}
   const top=Math.max(1,...days.map(x=>x.n)),f=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
   $('hmax').textContent=plural(top,'photo');$('d0').textContent=f(days[0].d);$('tip').hidden=true;
-  $('bars').replaceChildren(...days.map((x,i)=>{const b=document.createElement('button'),k=document.createElement('i'),t=`${f(x.d)}: ${plural(x.n,'photo')}, ${plural(x.s,'sheet')}`;k.style.height=x.n?Math.max(3,x.n/top*100)+'%':'0';b.append(k);b.setAttribute('aria-label',t);
+  $('bars').replaceChildren(...days.map((x,i)=>{const b=document.createElement('button'),k=document.createElement('i'),t=`${f(x.d)}: ${plural(x.n,'photo')}, ${plural(x.s,'new sheet')}`;k.style.height=x.n?Math.max(3,x.n/top*100)+'%':'0';b.append(k);b.setAttribute('aria-label',t);
     b.onpointerenter=b.onfocus=b.onclick=()=>{$('tip').textContent=t;$('tip').hidden=false;const w=$('bars').clientWidth,h=$('tip').offsetWidth/2;$('tip').style.left=Math.max(h,Math.min(w-h,(i+.5)/14*w))+'px'};b.onpointerleave=b.onblur=()=>{$('tip').hidden=true};return b}));
-  $('hl').replaceChildren(...hist.slice(0,all?500:5).map(e=>{const li=document.createElement('li'),a=document.createElement('b'),s1=document.createElement('span'),s2=document.createElement('span'),x=document.createElement('button');
-    a.textContent=`${plural(e.photos,'photo')} on ${plural(e.pages.length,'sheet')}`;
+  $('hl').replaceChildren(...hist.slice(0,all?500:5).map(e=>{const li=document.createElement('li'),a=document.createElement('b'),s1=document.createElement('span'),s2=document.createElement('span'),x=document.createElement('button'),row=document.createElement('div');row.className='row';
+    a.textContent=`${plural(e.photos,'photo')} on ${e.re&&e.pages.length===1?'leftover paper':plural(e.pages.length,'sheet')}`;
     s1.textContent=`${new Date(e.t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true})} · ${e.paper} · ${e.type} · ${(e.sizes||[]).map(([k,c])=>`${k} (${c})`).join(' + ')}`;
     s2.textContent=e.pages.slice(0,6).map((p,i)=>`Page ${i+1}: ${p}% used`).join(', ')+(e.pages.length>6?`, and ${e.pages.length-6} more`:'');
-    x.textContent='Delete';x.setAttribute('aria-label','Delete this entry');x.onclick=()=>drop(h=>h.t!==e.t,'Entry deleted.');li.append(a,x,s1,s2);return li}));
+    x.textContent='Delete';x.setAttribute('aria-label','Delete this entry');x.onclick=()=>drop(h=>h.t!==e.t,'Entry deleted.');
+    const later=e.sheet&&hist.find(h=>h.sheet===e.sheet)!==e; // this sheet was printed on again
+    if(e.end&&PAPER[e.pk]){s2.textContent+=later?'. The rest of this paper was used later.':`. ${e.free} mm left${e.pages.length>1?' on the last page':''}.`;
+      if(!later&&e.free>=20){const u=document.createElement('button');u.className='main';u.textContent='Use this paper';u.onclick=()=>{const g=leftover(e.end,e.sheet,printed,`${e.paper} paper is ready: ${e.end} mm used, ${e.free} mm left.`);$('paper').value=e.pk;$('dir').value=e.dir;g.go()};row.append(u)}}
+    row.append(x);li.append(a,s1,s2,row);return li}));
   $('hmore').hidden=hist.length<6;$('hmore').textContent=all?'Show less':`Show all ${hist.length}`;
 }
 const drop=(keepIt,msg)=>{readH();const gone=hist.filter(h=>!keepIt(h));hist=hist.filter(keepIt);saveH();showHist();say(msg,'Undo',()=>{readH();hist=[...hist,...gone].sort((a,b)=>b.t-a.t);saveH();showHist()})};
 $('hmore').onclick=()=>{all=!all;showHist()};$('hclear').onclick=()=>drop(()=>false,'History cleared.');
+$('toh').onclick=()=>$('hist').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 readH();showHist();
 const dl=window.claude?.use?window.claude.use('downloads').catch(()=>null):null;
 $('save').onclick=async()=>{
@@ -491,7 +509,7 @@ $('save').onclick=async()=>{
     const[pdf,name]=await makeFile();
     if(dl){say('Saving file');const d=await dl;if(!d){say('Download is not available in this view. Open the page signed in to Claude.');return}await d.save({filename:name,data:pdf})}
     else{const a=document.createElement('a');a.href=URL.createObjectURL(pdf);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
-    logPrint(name);say(name.endsWith('.zip')?'ZIP ready, with one image for each page.':$('fmt').value.toUpperCase()+' ready. Print it at 100% scale.');
+    logPrint(name);const done=name.endsWith('.zip')?'ZIP ready, with one image for each page.':$('fmt').value.toUpperCase()+' ready. Print it at 100% scale.';if(hist[0].free>=20)say(done,'Next order on this paper',nextOrder);else say(done);
   }catch(e){say(/declin|cancel|denied|abort/i.test((e?.code||'')+(e?.name||'')+(e?.message||''))?'Download cancelled.':'Could not make the file. Try again with fewer pictures.')}
   finally{busy=false;document.querySelector('main').inert=false;$('save').disabled=!photos.length}
 };
