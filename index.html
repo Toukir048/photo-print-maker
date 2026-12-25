@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Photo print maker</title>
-<meta name="claude:search" content="A photo print layout tool. Add pictures, choose the paper, give each picture its own size (passport, stamp, 4R, full page, custom), mix sizes in rows, crop and set copies, print on leftover paper, then download a print-ready PDF for glossy photo paper. A white sheet on a darkroom-red table shows the live page. Also known as a passport photo sheet maker or picture to PDF converter.">
+<meta name="claude:search" content="A photo print layout tool. Add pictures, choose the paper, give each picture its own size (passport, stamp, 4R, full page, custom), mix sizes in rows, crop and set copies, print on leftover paper, change the background or improve a photo with AI, then download a print-ready PDF, PNG or JPG for glossy photo paper. A white sheet on a darkroom-red table shows the live page. Also known as a passport photo sheet maker or picture to PDF converter.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&display=swap">
 <style>
@@ -48,6 +48,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 select,input[type=number]{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:16px}
 input[type=color]{width:100%;height:44px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.ai{display:grid;gap:12px;border-block:1px solid var(--line);padding-block:14px}h3{margin:0;font-size:17px;line-height:1.2}.ai a,#noai a{color:inherit}
+.sw{margin-top:6px}.sw button{width:44px;padding:0;border-color:var(--mute)}.sw button.t{width:auto;padding:0 12px}.sw [aria-pressed=true]{outline:3px solid var(--sel);outline-offset:2px}.sw input{width:56px}
 .by{font-size:15px;color:var(--mute)}
 input[type=range]{width:100%;height:32px;accent-color:var(--sel)}
 label.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;color:var(--ink)}
@@ -65,6 +67,7 @@ label.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16p
 ul{margin:0;padding-left:20px}li{margin-bottom:6px}
 .bar{position:fixed;bottom:0;right:0;left:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);display:grid;gap:6px;z-index:2}
 .bar button{width:100%;min-height:50px}
+.out{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px}.out select{min-height:50px}
 #msg:empty{display:none}
 #msg{font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 #msg button{width:auto;min-height:44px}
@@ -82,6 +85,11 @@ ul{margin:0;padding-left:20px}li{margin-bottom:6px}
 <div class="row"><button id="dup">Add another size</button><button id="all">Use this size for all</button></div>
 <label>Zoom<input type="range" id="zoom" min="1" max="4" step="0.01" value="1"></label>
 <p class="note">Drag the picture on the page to move the crop.</p>
+<div id="ai" class="ai"><h3>AI tools</h3>
+<div><p class="note" id="bglab">Background</p><div class="row sw" id="bgs" role="group" aria-labelledby="bglab"></div></div>
+<div class="row"><button id="enh">Improve photo</button></div>
+<p class="note">AI runs on your device, so pictures are not uploaded. The first use downloads the AI files.</p></div>
+<p class="note" id="noai" hidden>For AI background change and photo improvement, open <a href="https://toukir048.github.io/photo-print-maker/">the live website</a>.</p>
 <div class="row"><button id="rot">Rotate</button><button id="reset">Reset</button><button id="del">Remove</button></div>
 </div></section>
 <section><h2>Paper</h2><div class="two">
@@ -110,7 +118,7 @@ ul{margin:0;padding-left:20px}li{margin-bottom:6px}
 <li>For no white edge, set White edge to 0 and turn on borderless printing.</li></ul></section>
 <footer class="by">Made by Toukir</footer>
 </div></main>
-<div class="bar"><div id="msg" role="status"></div><button class="main" id="save" disabled>Download PDF</button></div>
+<div class="bar"><div id="msg" role="status"></div><div class="out"><select id="fmt" aria-label="File type"><option value="pdf">PDF</option><option value="png">PNG</option><option value="jpg">JPG</option></select><button class="main" id="save" disabled>Download PDF</button></div></div>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -123,7 +131,7 @@ cu:{t:'Custom size',up:1}};
 for(const k in PAPER)$('paper').add(new Option(PAPER[k][0],k));
 for(const k in SIZE)$('size').add(new Option(SIZE[k].t,k));
 $('size').value='p45';
-const SET=['paper','dir','margin','gap','size','cw','ch','fit','turn','cut','bcol','bw','used','skip'],KEY='photo-print-settings';
+const SET=['paper','dir','margin','gap','size','cw','ch','fit','turn','cut','bcol','bw','used','skip','fmt'],KEY='photo-print-settings';
 try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');for(const i of SET)if(i in s){const e=$(i),old=e.value;if(e.type==='checkbox')e.checked=s[i];else{e.value=s[i];if(!e.value)e.value=old}}}catch{}
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(SET.map(i=>[i,$(i).type==='checkbox'?$(i).checked:$(i).value]))))}catch{}};
 const num=(i)=>{const e=$(i),v=parseFloat(e.value);return Number.isFinite(v)?Math.min(+e.max,Math.max(+e.min,v)):+e.min};
@@ -173,9 +181,10 @@ function geo(p,w,h){
   const k=($('fit').value==='cover'?Math.max:Math.min)(fw/iw,fh/ih)*p.z;
   return{t,k,sx:Math.max(0,(iw*k-fw)/2),sy:Math.max(0,(ih*k-fh)/2)};
 }
+const label=()=>{$('save').textContent='Download '+$('fmt').value.toUpperCase()};
 const G0=p=>{const S=L.spc.get(p);return geo(p,S.cw,S.ch)};
 function paint(c,src,p,x,y,w,h){
-  const G=geo(p,w,h);c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+  const G=geo(p,w,h);c.save();c.beginPath();c.rect(x,y,w,h);c.clip();if(p.bg){c.fillStyle=p.bg;c.fillRect(x,y,w,h)}
   c.translate(x+w/2,y+h/2);if(G.t)c.rotate(Math.PI/2);
   c.translate(p.x*G.sx,p.y*G.sy);c.rotate(p.rot*Math.PI/2);
   c.imageSmoothingQuality='high';c.drawImage(src,-p.w*G.k/2,-p.h*G.k/2,p.w*G.k,p.h*G.k);c.restore();
@@ -194,13 +203,13 @@ let raf=0;const queue=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;redraw()
 function redraw(){[...$('sheets').children].forEach((b,i)=>{const cv=b.firstChild;if(Math.abs(i-cur)<2)drawPage(cv,i);else cv.width=cv.height=1})}
 function nav(){const n=L.pages.length;$('pageno').textContent=`Page ${cur+1} of ${n}`;$('prev').hidden=$('next').hidden=n<2;$('prev').disabled=!cur;$('next').disabled=cur>=n-1}
 function render(){
-  L=layout();const any=photos.length>0,n=L.pages.length,sh=$('sheets');
+  label();  L=layout();const any=photos.length>0,n=L.pages.length,sh=$('sheets');
   $('empty').hidden=any;sh.hidden=$('nav').hidden=!any;$('none').hidden=any;$('save').disabled=!any||busy;
   while(sh.children.length>n)sh.lastChild.remove();
   while(sh.children.length<n){const b=document.createElement('div'),c=document.createElement('canvas');c.setAttribute('role','img');c.setAttribute('aria-label','Page '+(sh.children.length+1));b.append(c);sh.append(b)}
   cur=Math.max(0,Math.min(cur,n-1));$('bopt').hidden=!$('cut').checked;
   $('strip').replaceChildren(...photos.map((p,i)=>{const b=document.createElement('button'),im=new Image,s=document.createElement('span');im.src=p.th;im.alt='';s.textContent='×'+p.n;b.setAttribute('aria-label',`Picture ${i+1}, ${p.n} copies`);b.setAttribute('aria-pressed',p===sel);b.append(im,s);b.onclick=()=>{sel=p;render();const at=L.pages.findIndex(q=>q.some(e=>e.p===p));go(at)};return b}));
-  $('edit').hidden=!sel;if(sel){if(document.activeElement!==$('copies'))$('copies').value=sel.n;$('zoom').value=sel.z;$('size').value=sel.s;for(const i of['cw','ch'])if(document.activeElement!==$(i))$(i).value=sel[i];$('custom').hidden=sel.s!=='cu';$('all').hidden=photos.every(p=>p.s===sel.s&&p.cw===sel.cw&&p.ch===sel.ch);$('less').disabled=sel.n<2}
+  $('edit').hidden=!sel;if(sel){if(document.activeElement!==$('copies'))$('copies').value=sel.n;$('zoom').value=sel.z;$('size').value=sel.s;for(const i of['cw','ch'])if(document.activeElement!==$(i))$(i).value=sel[i];$('custom').hidden=sel.s!=='cu';$('enh').textContent=sel.base?'Undo improve':'Improve photo';for(const b of $('bgs').children)b.setAttribute('aria-pressed',b.dataset.c!==undefined?b.dataset.c===(sel.bg||''):!!sel.bg&&!BG.some(x=>x[0]===sel.bg));$('all').hidden=photos.every(p=>p.s===sel.s&&p.cw===sel.cw&&p.ch===sel.ch);$('less').disabled=sel.n<2}
   $('used').max=$('usedr').max=Math.floor(L.H);$('usedr').value=num('used');
   const free=Math.max(0,Math.round(L.H-L.bottom-L.m));$('left').hidden=!any;$('left').textContent=`${n>1?'The last page':'This page'} is used up to ${Math.ceil(L.bottom)} mm from the top. ${free} mm is left for another order.`;$('nextorder').disabled=!any;
   if(any)nav();warn();queue();
@@ -216,6 +225,7 @@ $('sheets').onscroll=()=>{const s=$('sheets'),i=Math.round(s.scrollLeft/(s.clien
 $('sheets').onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();go(cur+d)}};
 $('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
 
+const BG=[['','Original'],['#ffffff','White'],['#8ecdf0','Sky blue'],['#d9dde0','Light grey'],['#c8202f','Red']];
 const load=u=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=u});
 async function add(files){
   const bad=[];files=[...files];
@@ -224,7 +234,7 @@ async function add(files){
     const u=URL.createObjectURL(f);
     try{const im=await load(u),w=im.naturalWidth,h=im.naturalHeight;if(!w||!h)throw 0;
       const mk=m=>{const k=Math.min(1,m/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,w*k);c.height=Math.max(1,h*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);return c};
-      const p={id:++id,url:u,w,h,s:last.s,cw:last.cw,ch:last.ch,pv:mk(1400),th:mk(200).toDataURL('image/jpeg',.8),rot:0,z:1,x:0,y:0,n:SIZE[last.s].up?5:1};photos.push(p);sel=p;render();
+      const p={id:++id,url:u,w,h,s:last.s,cw:last.cw,ch:last.ch,src:u,sw:w,sh:h,base:null,alpha:null,bg:null,pv:mk(1400),th:mk(200).toDataURL('image/jpeg',.8),rot:0,z:1,x:0,y:0,n:SIZE[last.s].up?5:1};photos.push(p);sel=p;render();
     }catch{URL.revokeObjectURL(u);bad.push(f.name)}
   }
   say(bad.length?`Could not open ${bad.join(', ')}. Use JPG or PNG.`:'');
@@ -251,6 +261,95 @@ $('rot').onclick=()=>{sel.rot=(sel.rot+1)%4;sel.x=sel.y=0;render()};
 $('reset').onclick=()=>{Object.assign(sel,{rot:0,z:1,x:0,y:0});render()};
 $('del').onclick=()=>{const p=sel,i=photos.indexOf(p);photos.splice(i,1);sel=photos[Math.min(i,photos.length-1)]||null;render();say('Picture removed.','Undo',()=>{photos.splice(i,0,p);sel=p;render()})};
 for(const i of SET)$(i).addEventListener('input',()=>{if(i==='size'||i==='cw'||i==='ch'){last.s=$('size').value;last.cw=num('cw');last.ch=num('ch');if(sel)Object.assign(sel,last)}keep();render()});
+
+// AI: background change and photo improvement
+const workers={};
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+const toURL=(c,type,q)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(URL.createObjectURL(b)):no(Error('image')),type,q));
+const pixels=(im,w,h)=>{const c=canvas(w,h),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return x.getImageData(0,0,c.width,c.height)};
+let stopAI=null;
+function ask(task,make,what){
+  const cancel=()=>stopAI?.();
+  return new Promise((ok,no)=>{
+    const w=workers[task]??=new Worker('ai-worker.js?task='+task,{type:'module'});
+    const end=(fn,v,kill)=>{stopAI=null;if(kill){w.terminate();delete workers[task]}fn(v)};
+    stopAI=()=>end(no,Error('cancelled'),true);
+    w.onerror=e=>{e.preventDefault?.();end(no,Error('worker'),true)};
+    w.onmessage=({data:m})=>{
+      if(m.step==='model')say(`Downloading AI file: ${(m.n/1048576).toFixed(1)}${m.total>=m.n?' of '+(m.total/1048576).toFixed(1):''} MB`,'Cancel',cancel);
+      else if(m.step==='start')say('Starting AI','Cancel',cancel);
+      else if(m.step==='ready'){say(what,'Cancel',cancel);w.postMessage(make(m.gpu))}
+      else if(m.step==='tile')say(`${what} ${Math.round(m.n/m.total*100)}%`,'Cancel',cancel);
+      else if(m.step==='error')end(no,Error(m.message),true);
+      else if(m.step==='done')end(ok,m);
+    };
+    say('Starting AI','Cancel',cancel);w.postMessage('open');
+  });
+}
+// people see the same picture in every size, so all its copies change together
+const same=p=>photos.filter(q=>q.src===p.src);
+async function rebuild(p,base,alpha,bg){
+  let url=base?.url||p.src,w=base?.w||p.sw,h=base?.h||p.sh,cv;const im=await load(url);
+  if(bg){cv=cutout(im,w,h,alpha);w=cv.width;h=cv.height;url=await toURL(cv,'image/png')}
+  const k=Math.min(1,1400/Math.max(w,h)),pv=canvas(w*k,h*k),x=pv.getContext('2d');x.imageSmoothingQuality='high';if(!bg){x.fillStyle='#fff';x.fillRect(0,0,pv.width,pv.height)}x.drawImage(cv||im,0,0,pv.width,pv.height);
+  const th=thumb(pv,bg);
+  for(const q of same(p))Object.assign(q,{base,alpha,bg,url,w,h,pv,th});
+}
+function thumb(pv,bg){const k=Math.min(1,200/Math.max(pv.width,pv.height)),c=canvas(pv.width*k,pv.height*k),x=c.getContext('2d');x.fillStyle=bg||'#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(pv,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}
+function cutout(im,w,h,A){
+  const k=Math.min(1,2400/Math.max(w,h)),I=pixels(im,w*k,h*k),W=I.width,H=I.height,d=I.data;
+  const small=canvas(A.w,A.h),sx=small.getContext('2d'),m=sx.createImageData(A.w,A.h);for(let i=0;i<A.alpha.length;i++)m.data[i*4+3]=A.alpha[i];sx.putImageData(m,0,0);
+  const big=canvas(W,H),bx=big.getContext('2d',{willReadFrequently:true});bx.imageSmoothingQuality='high';bx.drawImage(small,0,0,W,H);const a=bx.getImageData(0,0,W,H).data;
+  // colour of the person just inside the edge, spread outwards, so hair keeps no old background colour
+  const solid=canvas(W,H),so=solid.getContext('2d'),S=new ImageData(new Uint8ClampedArray(d),W,H);for(let i=3;i<d.length;i+=4)S.data[i]=a[i]>242?255:0;so.putImageData(S,0,0);
+  const f=Math.max(W,H)/90,lo=canvas(W/f,H/f),lx=lo.getContext('2d');lx.imageSmoothingQuality='high';lx.drawImage(solid,0,0,lo.width,lo.height);
+  const sp=canvas(W,H),px=sp.getContext('2d',{willReadFrequently:true});px.imageSmoothingQuality='high';for(let i=0;i<3;i++)px.drawImage(lo,0,0,W,H);const F=px.getImageData(0,0,W,H).data;
+  for(let i=0;i<d.length;i+=4){let t=(a[i+3]/255-.06)/.88;t=t<0?0:t>1?1:t;if(t>0&&t<1&&F[i+3]>8){const m=(1-t)*.9;for(let c=0;c<3;c++)d[i+c]+=(F[i+c]-d[i+c])*m}d[i+3]=t*255}
+  bx.putImageData(I,0,0);return big;
+}
+async function ai(fn){
+  if(busy)return;if(location.protocol==='file:'){say('AI needs the website address. Open the live website, or use a local server.');return}
+  busy=true;$('save').disabled=true;document.querySelector('main').inert=true;let msg='';
+  try{msg=await fn()||''}catch(e){msg=e.message==='cancelled'?'Cancelled.':'AI could not finish. Check your internet and try again.'}
+  finally{busy=false;document.querySelector('main').inert=false;render();say(msg)}
+}
+async function setBg(c){
+  const p=sel;if(!p||busy||(p.bg||'')===c)return;
+  if(p.bg&&c){const th=thumb(p.pv,c);for(const q of same(p))Object.assign(q,{bg:c,th});render();return} // cut-out is ready: only the colour changes
+  await ai(async()=>{
+    let A=p.alpha;
+    if(c&&!A){const im=await load(p.src),k=512/Math.min(p.sw,p.sh),s=Math.min(1,1024/(Math.max(p.sw,p.sh)*k)),r=v=>Math.max(32,Math.round(v*k*s/32)*32);
+      A=await ask('matte',()=>pixels(im,r(p.sw),r(p.sh)),'Changing the background');
+      if(A.alpha.reduce((t,v)=>t+v,0)/A.alpha.length<6)return 'No person found in this picture, so the background was not changed.';A={alpha:A.alpha,w:A.w,h:A.h}}
+    await rebuild(p,p.base,A,c||null);return c?'Background changed.':'Original background is back.';
+  });
+}
+// light: stretch dull tones gently and lift dark pictures
+function light(d){
+  const n=new Uint32Array(256);let sum=0;const N=d.length/4;for(let i=0;i<d.length;i+=4){const y=(d[i]*54+d[i+1]*183+d[i+2]*19)>>8;n[y]++;sum+=y}
+  let lo=0,hi=255,t=0;while(lo<40&&(t+=n[lo])<N*.004)lo++;t=0;while(hi>205&&(t+=n[hi])<N*.004)hi--;
+  const mean=(sum/N-lo)/(hi-lo),g=mean<.42?Math.max(.78,1-(.42-mean)):1,L=new Uint8ClampedArray(256);
+  for(let i=0;i<256;i++){const v=Math.pow(Math.min(1,Math.max(0,(i-lo*.8)/(hi+(255-hi)*.2-lo*.8))),g);L[i]=v*255}
+  for(let i=0;i<d.length;i+=4){d[i]=L[d[i]];d[i+1]=L[d[i+1]];d[i+2]=L[d[i+2]]}
+}
+function sharpen(I,amt){
+  const{width:w,height:h,data:d}=I,Y=new Float32Array(w*h);for(let i=0;i<Y.length;i++)Y[i]=d[i*4]*.21+d[i*4+1]*.72+d[i*4+2]*.07;
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,b=(Y[i-1]+Y[i+1]+Y[i-w]+Y[i+w]+Y[i-w-1]+Y[i-w+1]+Y[i+w-1]+Y[i+w+1])/8;let e=(Y[i]-b)*amt;if(Math.abs(e)<1)continue;e=Math.max(-22,Math.min(22,e));d[i*4]+=e;d[i*4+1]+=e;d[i*4+2]+=e}
+}
+$('enh').onclick=()=>{const p=sel;ai(async()=>{
+  if(p.base){await rebuild(p,null,p.alpha,p.bg);return 'Original quality is back.'}
+  const im=await load(p.src),long=Math.max(p.sw,p.sh);let I,msg='Photo improved.';
+  if(long<=1800){
+    let k;const R=await ask('upscale',gpu=>{k=Math.min(1,(gpu?800:512)/long);return pixels(im,p.sw*k,p.sh*k)},'Improving the photo');
+    I=new ImageData(R.pix,R.w,R.h);
+    const o=pixels(im,R.w,R.h).data,m=k<1?.55:.8,d=I.data;for(let i=0;i<d.length;i++)d[i]=d[i]*m+o[i]*(1-m); // keep some of the real picture, so the face stays true
+  }else{const k=Math.min(1,3600/long);I=pixels(im,p.sw*k,p.sh*k);sharpen(I,.7);msg='This photo already has enough detail, so only light and sharpness were improved.'}
+  light(I.data);const c=canvas(I.width,I.height);c.getContext('2d').putImageData(I,0,0);
+  await rebuild(p,{url:await toURL(c,'image/jpeg',.96),w:c.width,h:c.height},p.alpha,p.bg);return msg;
+})};
+$('bgs').append(...BG.map(([c,t],i)=>{const b=document.createElement('button');b.dataset.c=c;if(i){b.style.background=c;b.setAttribute('aria-label',t+' background');b.title=t}else{b.className='t';b.textContent=t}b.onclick=()=>setBg(c);return b}));
+{const i=document.createElement('input');i.type='color';i.id='bgc';i.value='#2f6fb5';i.setAttribute('aria-label','Other background colour');i.title='Other colour';i.onchange=()=>setBg(i.value);$('bgs').append(i)}
+if(window.claude){$('ai').hidden=true;$('noai').hidden=false}
 
 // tap a photo to select it, drag the selected one to move its crop
 let drag=null;const sh=$('sheets');
@@ -292,15 +391,48 @@ async function makePDF(tick){
   put(`trailer\n<</Size ${n}/Root 1 0 R>>\nstartxref\n${at}\n%%EOF`);
   return new Blob(parts,{type:'application/pdf'});
 }
+// PNG and JPG: one image per page, marked with its real print size
+const CRC=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n});
+const crc=b=>{let c=~0;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return~c>>>0};
+async function pageImage(i,type,tick){
+  const dpi=Math.floor(Math.min(300,Math.sqrt(16e6/(L.W*L.H))*25.4)),k=dpi/25.4,c=canvas(L.W*k,L.H*k),x=c.getContext('2d',{alpha:false}),ims=new Map;
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);tick(i+1,L.pages.length);
+  for(const q of L.pages[i]){
+    if(!ims.has(q.p))ims.set(q.p,await load(q.p.url));const a=[q.x*k,q.y*k,q.w*k,q.h*k];paint(x,ims.get(q.p),q.p,...a);
+    if($('cut').checked){const b=Math.max(1,edge(q)*k);x.strokeStyle=$('bcol').value;x.lineWidth=b;x.strokeRect(a[0]+b/2,a[1]+b/2,a[2]-b,a[3]-b)}
+  }
+  const blob=await new Promise(r=>c.toBlob(r,type==='png'?'image/png':'image/jpeg',.95));c.width=c.height=1;if(!blob)throw Error('image');
+  const b=new Uint8Array(await blob.arrayBuffer());
+  if(type==='jpg'){if(b[6]===74&&b[7]===70){b[13]=1;b[14]=b[16]=dpi>>8;b[15]=b[17]=dpi&255}return b}
+  const p=new Uint8Array(21),v=new DataView(p.buffer),ppm=Math.round(dpi/.0254);v.setUint32(0,9);p.set([112,72,89,115],4);v.setUint32(8,ppm);v.setUint32(12,ppm);p[16]=1;v.setUint32(17,crc(p.subarray(4,17)));
+  const o=new Uint8Array(b.length+21);o.set(b.subarray(0,33));o.set(p,33);o.set(b.subarray(33),54);return o;
+}
+function zip(files){ // no compression: images are already small
+  const out=[],dir=[];let at=0,dn=0;
+  for(const[name,b]of files){
+    const n=new TextEncoder().encode(name),h=new Uint8Array(30+n.length),v=new DataView(h.buffer),c=crc(b);
+    v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(12,33,true);v.setUint32(14,c,true);v.setUint32(18,b.length,true);v.setUint32(22,b.length,true);v.setUint16(26,n.length,true);h.set(n,30);
+    const d=new Uint8Array(46+n.length),w=new DataView(d.buffer);w.setUint32(0,0x02014b50,true);w.setUint16(4,20,true);d.set(h.subarray(4,30),6);w.setUint32(42,at,true);d.set(n,46);
+    out.push(h,b);dir.push(d);at+=h.length+b.length;dn+=d.length;
+  }
+  const e=new Uint8Array(22),v=new DataView(e.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,files.length,true);v.setUint16(10,files.length,true);v.setUint32(12,dn,true);v.setUint32(16,at,true);
+  return new Blob([...out,...dir,e],{type:'application/zip'});
+}
+async function makeFile(){
+  const f=$('fmt').value,base=`photos-${$('paper').selectedOptions[0].text.split(' ')[0]}`;
+  if(f==='pdf')return[await makePDF((i,n)=>say(`Preparing picture ${i} of ${n}`)),base+'.pdf'];
+  const pages=[];for(let i=0;i<L.pages.length;i++)pages.push([`${base}-page-${i+1}.${f}`,await pageImage(i,f,(a,n)=>say(`Preparing page ${a} of ${n}`))]);
+  return pages.length>1?[zip(pages),`${base}-${f}.zip`]:[new Blob([pages[0][1]],{type:f==='png'?'image/png':'image/jpeg'}),`${base}.${f}`];
+}
 const dl=window.claude?.use?window.claude.use('downloads').catch(()=>null):null;
 $('save').onclick=async()=>{
   if(busy)return;busy=true;$('save').disabled=true;document.querySelector('main').inert=true;
   try{
-    const pdf=await makePDF((i,n)=>say(`Preparing picture ${i} of ${n}`)),name=`photos-${$('paper').selectedOptions[0].text.split(' ')[0]}.pdf`;
-    if(dl){say('Saving PDF');const d=await dl;if(!d){say('Download is not available in this view. Open the page signed in to Claude.');return}await d.save({filename:name,data:pdf})}
+    const[pdf,name]=await makeFile();
+    if(dl){say('Saving file');const d=await dl;if(!d){say('Download is not available in this view. Open the page signed in to Claude.');return}await d.save({filename:name,data:pdf})}
     else{const a=document.createElement('a');a.href=URL.createObjectURL(pdf);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
-    say('PDF ready. Print it at 100% scale.');
-  }catch(e){say(/declin|cancel|denied|abort/i.test((e?.code||'')+(e?.name||'')+(e?.message||''))?'Download cancelled.':'Could not make the PDF. Try again with fewer pictures.')}
+    say(name.endsWith('.zip')?'ZIP ready, with one image for each page.':$('fmt').value.toUpperCase()+' ready. Print it at 100% scale.');
+  }catch(e){say(/declin|cancel|denied|abort/i.test((e?.code||'')+(e?.name||'')+(e?.message||''))?'Download cancelled.':'Could not make the file. Try again with fewer pictures.')}
   finally{busy=false;document.querySelector('main').inert=false;$('save').disabled=!photos.length}
 };
 const ro=new ResizeObserver(()=>{if(L&&photos.length){sh.scrollLeft=cur*sh.clientWidth;queue()}});ro.observe(sh);
