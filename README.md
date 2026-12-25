@@ -16,6 +16,8 @@ Turn any picture into a print-ready PDF, PNG or JPG for glossy photo paper: pass
 - **Copies:** type a number, add a full row, or fill the page
 - **Mixed sizes:** put different sizes on the same page, each in its own rows
 - **Leftover paper:** print the next order on the unused part of a sheet
+- **Paper use list:** shows the photos on each page, how much paper is used and how much is left
+- **Print history:** a 14-day chart and a list of past downloads, kept in this browser
 - **Editing:** crop, zoom and rotate each picture
 - **Border:** choose the colour and the thickness in mm
 - **Print quality:** up to 300 dpi, with a warning when a picture is too small
@@ -34,7 +36,7 @@ Turn any picture into a print-ready PDF, PNG or JPG for glossy photo paper: pass
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (AI model) | Improves small or blurry photos |
 | [ONNX Runtime Web](https://onnxruntime.ai) with WebGPU or WebAssembly | Runs the AI models inside the browser |
 | Web Worker | Keeps the page responsive while the AI works |
-| localStorage | Remembers paper, border and leftover settings |
+| localStorage | Remembers settings and the print history |
 | Google Fonts | Familjen Grotesk typeface |
 | GitHub Pages | Hosting |
 

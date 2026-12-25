@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Photo print maker</title>
-<meta name="claude:search" content="A photo print layout tool. Add pictures, choose the paper, give each picture its own size (passport, stamp, 4R, full page, custom), mix sizes in rows, crop and set copies, print on leftover paper, change the background or improve a photo with AI, then download a print-ready PDF, PNG or JPG for glossy photo paper. A white sheet on a darkroom-red table shows the live page. Also known as a passport photo sheet maker or picture to PDF converter.">
+<meta name="claude:search" content="A photo print layout tool. Add pictures, choose the paper, give each picture its own size (passport, stamp, 4R, full page, custom), mix sizes in rows, crop and set copies, print on leftover paper, see how much of each page is used and a history chart of past prints, change the background or improve a photo with AI, then download a print-ready PDF, PNG or JPG for glossy photo paper. A white sheet on a darkroom-red table shows the live page. Also known as a passport photo sheet maker or picture to PDF converter.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&display=swap">
 <style>
@@ -30,6 +30,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 #empty{flex:1;min-height:300px;display:grid;place-items:center}
 #empty button{width:min(230px,70%);aspect-ratio:210/297;border:0;border-radius:2px;background:#fff;color:#1f1110;box-shadow:0 10px 24px #0006;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-weight:700;font-size:19px}
 #empty small{font-weight:400;font-size:14px;color:#6d5350}
+#use{background:var(--bg);color:var(--ink);border-radius:10px;padding:12px 14px;width:100%;max-width:560px;margin-inline:auto}
+#use h2{font-size:16px}#usel{list-style:none;margin:6px 0 0;padding:0;max-height:138px;overflow-y:auto}
+#usel li{margin:0}#usel button{width:100%;border:0;background:none;padding:5px 2px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;text-align:left;font-size:14px;line-height:1.3}
+#usel [aria-current=true] b{text-decoration:underline;text-underline-offset:3px}.stage #usel :focus-visible{outline-color:var(--sel);outline-offset:-3px}
+.meter{grid-column:1/-1;height:8px;border-radius:4px;background:var(--soft);overflow:hidden;display:flex}.meter i{background:var(--sel)}.meter i.old{background:var(--line)}
 .drag .stage{box-shadow:inset 0 0 0 6px #fff}
 @media(min-width:680px){main{grid-template-columns:minmax(0,1fr) 330px;min-height:100vh}.stage{position:sticky;top:0;height:100vh;padding:28px 24px 20px}.sheets{flex:1;height:auto}}
 @media(min-width:1000px){main{grid-template-columns:minmax(0,1fr) 400px}h1{font-size:42px}}
@@ -40,6 +45,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 <div id="empty"><button id="pick0"><svg width="84" height="66" viewBox="0 0 84 66" aria-hidden="true"><rect x="16" y="2" width="66" height="48" rx="4" fill="#f3b3a8"/><rect x="2" y="14" width="66" height="50" rx="4" fill="#d93a2b"/><circle cx="20" cy="30" r="6" fill="#fff"/><path d="M8 58l18-16 10 9 14-17 13 24z" fill="#fff"/></svg>Add pictures<small>Tap here or drop them</small></button></div>
 <div class="sheets" id="sheets" tabindex="0" aria-label="Pages" hidden></div>
 <div class="nav" id="nav" hidden><button id="prev" aria-label="Previous page">Back</button><span id="pageno" aria-live="polite"></span><button id="next" aria-label="Next page">Next</button></div>
+<div id="use" hidden><h2 id="uset">Paper used in this order</h2><ol id="usel" aria-labelledby="uset"></ol></div>
 </section>
 <style>
 .panel{padding:20px 16px 110px;display:grid;gap:26px;align-content:start}
@@ -48,6 +54,12 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 select,input[type=number]{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:16px}
 input[type=color]{width:100%;height:44px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}.stats div{background:var(--soft);border-radius:8px;padding:10px 12px}.stats dt{font-size:13px;color:var(--mute)}.stats dd{margin:0;font-size:24px;font-weight:700;line-height:1.2}
+.plot{position:relative}.bars{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));height:130px;border-bottom:1px solid var(--line);background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat}
+.bars button{all:unset;display:flex;align-items:flex-end;justify-content:center;height:100%;cursor:default}.bars button:focus-visible{outline:3px solid var(--sel)}.bars i{display:block;width:min(22px,calc(100% - 2px));background:var(--sel);border-radius:4px 4px 0 0}.bars button:hover i{opacity:.75}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+#tip{position:absolute;top:4px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:13px;padding:5px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
+#hl{list-style:none;padding:0;margin:0}#hl li{margin:0;padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:start;font-size:14px}#hl b{font-size:15px}#hl button{min-height:44px;padding:4px 10px;font-size:14px;grid-row:1/4;grid-column:2}#hl span{color:var(--mute);grid-column:1}
 .ai{display:grid;gap:12px;border-block:1px solid var(--line);padding-block:14px}h3{margin:0;font-size:17px;line-height:1.2}.ai a,#noai a{color:inherit}
 .sw{margin-top:6px}.sw button{width:44px;padding:0;border-color:var(--mute)}.sw button.t{width:auto;padding:0 12px}.sw [aria-pressed=true]{outline:3px solid var(--sel);outline-offset:2px}.sw input{width:56px}
 .by{font-size:15px;color:var(--mute)}
@@ -109,6 +121,12 @@ ul{margin:0;padding-left:20px}li{margin-bottom:6px}
 <label class="chk"><input type="checkbox" id="cut" checked>Border around photos</label>
 <div class="two" id="bopt"><label>Border colour<input type="color" id="bcol" value="#999999"></label><label>Border size (mm)<input type="number" id="bw" min="0.1" max="10" step="0.1" value="0.2" inputmode="decimal"></label></div>
 <p class="warn" id="warn" hidden></p></section>
+<section id="hist"><h2>Print history</h2>
+<p class="note" id="hnone">Nothing yet. Each file you download is added here.</p>
+<div id="hbox" hidden style="display:grid;gap:14px"><dl class="stats"><div><dt>Photos</dt><dd id="s1"></dd></div><div><dt>Sheets</dt><dd id="s2"></dd></div><div><dt>Average paper used</dt><dd id="s3"></dd></div></dl>
+<div><p class="note" id="htitle">Photos per day, last 14 days</p><div class="axis"><span id="hmax"></span></div><div class="plot"><div class="bars" id="bars" role="group" aria-labelledby="htitle"></div><div id="tip" hidden></div></div><div class="axis"><span id="d0"></span><span>Today</span></div></div>
+<ul id="hl"></ul><div class="row"><button id="hmore">Show all</button><button id="hclear">Clear history</button></div></div>
+<p class="note">History is kept only in this browser. It counts downloads, so the same order downloaded twice is listed twice.</p></section>
 <section><h2>Printing on glossy paper</h2><ul>
 <li>Set scale to 100% or “Actual size”, not “Fit to page”.</li>
 <li>Choose the same paper size as here.</li>
@@ -201,7 +219,24 @@ function drawPage(cv,i){
 let raf=0;const queue=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;redraw()})};
 // only pages near the visible one hold pixels, so long jobs stay light on a phone
 function redraw(){[...$('sheets').children].forEach((b,i)=>{const cv=b.firstChild;if(Math.abs(i-cur)<2)drawPage(cv,i);else cv.width=cv.height=1})}
-function nav(){const n=L.pages.length;$('pageno').textContent=`Page ${cur+1} of ${n}`;$('prev').hidden=$('next').hidden=n<2;$('prev').disabled=!cur;$('next').disabled=cur>=n-1}
+// how far down each sheet is used, as a share of its printable height
+function usage(){
+  const F=L.H-L.m,out=[];
+  L.pages.forEach((pg,i)=>{const old=i?0:Math.min(100,L.used/F*100),end=Math.max(...pg.map(q=>q.y+q.h)),all=Math.min(100,end/F*100),by=new Map;
+    for(const q of pg){const t=sizeName(q.p);by.set(t,(by.get(t)||0)+1)}
+    out.push({n:pg.length,old:Math.round(old),pct:Math.max(1,Math.round(all)-Math.round(old)),left:Math.max(0,Math.round(F-end)),sizes:[...by]})});
+  return out;
+}
+const sizeName=p=>p.s==='cu'?`Custom ${p.cw} × ${p.ch} mm`:SIZE[p.s].t;
+const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+function showUse(){
+  $('use').hidden=!photos.length;if(!photos.length)return;
+  $('usel').replaceChildren(...usage().map((u,i)=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('b'),t=document.createElement('span'),v=document.createElement('span'),m=document.createElement('span');
+    n.textContent=`Page ${i+1}: `;t.append(n,u.sizes.map(([k,c])=>`${k} (${c})`).join(' + '));v.textContent=`${u.pct}% used, ${u.left} mm left`;m.className='meter';
+    if(u.old){const o=document.createElement('i');o.className='old';o.style.width=u.old+'%';m.append(o)}const f=document.createElement('i');f.style.width=u.pct+'%';m.append(f);
+    b.setAttribute('aria-current',i===cur);b.append(t,v,m);b.onclick=()=>go(i);li.append(b);return li}));
+}
+function nav(){[...$('usel').querySelectorAll('button')].forEach((b,i)=>b.setAttribute('aria-current',i===cur));const n=L.pages.length;$('pageno').textContent=`Page ${cur+1} of ${n}`;$('prev').hidden=$('next').hidden=n<2;$('prev').disabled=!cur;$('next').disabled=cur>=n-1}
 function render(){
   label();  L=layout();const any=photos.length>0,n=L.pages.length,sh=$('sheets');
   $('empty').hidden=any;sh.hidden=$('nav').hidden=!any;$('none').hidden=any;$('save').disabled=!any||busy;
@@ -212,7 +247,7 @@ function render(){
   $('edit').hidden=!sel;if(sel){if(document.activeElement!==$('copies'))$('copies').value=sel.n;$('zoom').value=sel.z;$('size').value=sel.s;for(const i of['cw','ch'])if(document.activeElement!==$(i))$(i).value=sel[i];$('custom').hidden=sel.s!=='cu';$('enh').textContent=sel.base?'Undo improve':'Improve photo';for(const b of $('bgs').children)b.setAttribute('aria-pressed',b.dataset.c!==undefined?b.dataset.c===(sel.bg||''):!!sel.bg&&!BG.some(x=>x[0]===sel.bg));$('all').hidden=photos.every(p=>p.s===sel.s&&p.cw===sel.cw&&p.ch===sel.ch);$('less').disabled=sel.n<2}
   $('used').max=$('usedr').max=Math.floor(L.H);$('usedr').value=num('used');
   const free=Math.max(0,Math.round(L.H-L.bottom-L.m));$('left').hidden=!any;$('left').textContent=`${n>1?'The last page':'This page'} is used up to ${Math.ceil(L.bottom)} mm from the top. ${free} mm is left for another order.`;$('nextorder').disabled=!any;
-  if(any)nav();warn();queue();
+  showUse();if(any)nav();warn();queue();
 }
 function warn(){
   const w=[];if(L.noRoom)w.push('Not enough room on the leftover paper for the first row, so this starts on a new sheet.');if([...L.spc.values()].some(S=>S.small))w.push('A photo size is bigger than the paper space, so it will print smaller.');
@@ -424,6 +459,31 @@ async function makeFile(){
   const pages=[];for(let i=0;i<L.pages.length;i++)pages.push([`${base}-page-${i+1}.${f}`,await pageImage(i,f,(a,n)=>say(`Preparing page ${a} of ${n}`))]);
   return pages.length>1?[zip(pages),`${base}-${f}.zip`]:[new Blob([pages[0][1]],{type:f==='png'?'image/png':'image/jpeg'}),`${base}.${f}`];
 }
+// history of downloads, kept in localStorage
+const HK='photo-print-history';let all=false;
+let hist=[];const readH=()=>{try{const h=JSON.parse(localStorage.getItem(HK)||'[]');hist=Array.isArray(h)?h.filter(e=>e&&e.t&&Array.isArray(e.pages)):[]}catch{}};
+const saveH=()=>{try{localStorage.setItem(HK,JSON.stringify(hist));return true}catch{return false}};
+function logPrint(name){readH();const by=new Map,pages=usage();for(const u of pages)for(const[k,c]of u.sizes)by.set(k,(by.get(k)||0)+c);
+  hist.unshift({t:Date.now(),type:name.split('.').pop().toUpperCase(),paper:$('paper').selectedOptions[0].text,photos:pages.reduce((a,u)=>a+u.n,0),sizes:[...by],pages:pages.map(u=>u.pct)});hist.length=Math.min(hist.length,500);saveH();showHist()}
+const dayKey=t=>{const d=new Date(t);return d.getFullYear()*400+d.getMonth()*32+d.getDate()};
+function showHist(){
+  $('hnone').hidden=hist.length>0;$('hbox').style.display=hist.length?'grid':'none';$('hbox').hidden=!hist.length;if(!hist.length)return;
+  const pc=hist.flatMap(e=>e.pages);$('s1').textContent=hist.reduce((a,e)=>a+e.photos,0);$('s2').textContent=pc.length;$('s3').textContent=Math.round(pc.reduce((a,b)=>a+b,0)/pc.length)+'%';
+  const days=[],now=new Date;for(let i=13;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i),e=hist.filter(h=>dayKey(h.t)===dayKey(d));days.push({d,n:e.reduce((a,h)=>a+h.photos,0),s:e.reduce((a,h)=>a+h.pages.length,0)})}
+  const top=Math.max(1,...days.map(x=>x.n)),f=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  $('hmax').textContent=plural(top,'photo');$('d0').textContent=f(days[0].d);$('tip').hidden=true;
+  $('bars').replaceChildren(...days.map((x,i)=>{const b=document.createElement('button'),k=document.createElement('i'),t=`${f(x.d)}: ${plural(x.n,'photo')}, ${plural(x.s,'sheet')}`;k.style.height=x.n?Math.max(3,x.n/top*100)+'%':'0';b.append(k);b.setAttribute('aria-label',t);
+    b.onpointerenter=b.onfocus=b.onclick=()=>{$('tip').textContent=t;$('tip').hidden=false;const w=$('bars').clientWidth,h=$('tip').offsetWidth/2;$('tip').style.left=Math.max(h,Math.min(w-h,(i+.5)/14*w))+'px'};b.onpointerleave=b.onblur=()=>{$('tip').hidden=true};return b}));
+  $('hl').replaceChildren(...hist.slice(0,all?500:5).map(e=>{const li=document.createElement('li'),a=document.createElement('b'),s1=document.createElement('span'),s2=document.createElement('span'),x=document.createElement('button');
+    a.textContent=`${plural(e.photos,'photo')} on ${plural(e.pages.length,'sheet')}`;
+    s1.textContent=`${new Date(e.t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true})} · ${e.paper} · ${e.type} · ${(e.sizes||[]).map(([k,c])=>`${k} (${c})`).join(' + ')}`;
+    s2.textContent=e.pages.slice(0,6).map((p,i)=>`Page ${i+1}: ${p}% used`).join(', ')+(e.pages.length>6?`, and ${e.pages.length-6} more`:'');
+    x.textContent='Delete';x.setAttribute('aria-label','Delete this entry');x.onclick=()=>drop(h=>h.t!==e.t,'Entry deleted.');li.append(a,x,s1,s2);return li}));
+  $('hmore').hidden=hist.length<6;$('hmore').textContent=all?'Show less':`Show all ${hist.length}`;
+}
+const drop=(keepIt,msg)=>{readH();const gone=hist.filter(h=>!keepIt(h));hist=hist.filter(keepIt);saveH();showHist();say(msg,'Undo',()=>{readH();hist=[...hist,...gone].sort((a,b)=>b.t-a.t);saveH();showHist()})};
+$('hmore').onclick=()=>{all=!all;showHist()};$('hclear').onclick=()=>drop(()=>false,'History cleared.');
+readH();showHist();
 const dl=window.claude?.use?window.claude.use('downloads').catch(()=>null):null;
 $('save').onclick=async()=>{
   if(busy)return;busy=true;$('save').disabled=true;document.querySelector('main').inert=true;
@@ -431,7 +491,7 @@ $('save').onclick=async()=>{
     const[pdf,name]=await makeFile();
     if(dl){say('Saving file');const d=await dl;if(!d){say('Download is not available in this view. Open the page signed in to Claude.');return}await d.save({filename:name,data:pdf})}
     else{const a=document.createElement('a');a.href=URL.createObjectURL(pdf);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
-    say(name.endsWith('.zip')?'ZIP ready, with one image for each page.':$('fmt').value.toUpperCase()+' ready. Print it at 100% scale.');
+    logPrint(name);say(name.endsWith('.zip')?'ZIP ready, with one image for each page.':$('fmt').value.toUpperCase()+' ready. Print it at 100% scale.');
   }catch(e){say(/declin|cancel|denied|abort/i.test((e?.code||'')+(e?.name||'')+(e?.message||''))?'Download cancelled.':'Could not make the file. Try again with fewer pictures.')}
   finally{busy=false;document.querySelector('main').inert=false;$('save').disabled=!photos.length}
 };
